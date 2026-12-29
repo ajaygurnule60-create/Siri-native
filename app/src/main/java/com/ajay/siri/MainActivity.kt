@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -19,7 +20,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var screenSplash: View
     private lateinit var screenSetup: View
@@ -30,6 +31,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var chatContainer: LinearLayout
     private lateinit var chatScroll: ScrollView
     private lateinit var etInput: EditText
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var pendingSpeak: String? = "Roshni ko chhuo, phir aage badho."
 
     private val prefs by lazy { getSharedPreferences("siri_prefs", MODE_PRIVATE) }
 
@@ -57,6 +62,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        tts = TextToSpeech(this, this)
+
         screenSplash = findViewById(R.id.screenSplash)
         screenSetup = findViewById(R.id.screenSetup)
         screenHome = findViewById(R.id.screenHome)
@@ -73,10 +80,18 @@ class MainActivity : AppCompatActivity() {
 
         showScreen(screenSplash)
 
-        findViewById<Button>(R.id.btnStart).setOnClickListener {
+        val goNext = {
             val k = prefs.getString("gemini_key", "") ?: ""
             showScreen(if (k.isBlank()) screenSetup else screenHome)
         }
+
+        findViewById<View>(R.id.splashOrb).setOnClickListener { goNext() }
+        findViewById<Button>(R.id.btnStart).setOnClickListener { goNext() }
+        findViewById<TextView>(R.id.btnSkipSplash).setOnClickListener { showScreen(screenHome) }
+        findViewById<TextView>(R.id.btnSpeakSplash).setOnClickListener {
+            speak("Roshni ko chhuo, phir aage badho.")
+        }
+
         findViewById<Button>(R.id.btnFreeKey).setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
         }
@@ -127,6 +142,34 @@ class MainActivity : AppCompatActivity() {
         addBubble("Welcome to the future, boss. Main taiyaar hoon, bas bolo.", isUser = false)
     }
 
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val res = tts?.setLanguage(Locale("hi", "IN"))
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.language = Locale.getDefault()
+            }
+            ttsReady = true
+            pendingSpeak?.let {
+                pendingSpeak = null
+                speak(it)
+            }
+        }
+    }
+
+    private fun speak(text: String) {
+        if (!ttsReady) {
+            pendingSpeak = text
+            return
+        }
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "siri_tts")
+    }
+
+    override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+
     private fun showScreen(target: View) {
         screenSplash.visibility = if (target == screenSplash) View.VISIBLE else View.GONE
         screenSetup.visibility = if (target == screenSetup) View.VISIBLE else View.GONE
@@ -163,6 +206,7 @@ class MainActivity : AppCompatActivity() {
             if (launch != null) {
                 startActivity(launch)
                 addBubble("WhatsApp open kar raha hoon.", isUser = false)
+                speak("WhatsApp open kar raha hoon")
             } else {
                 addBubble("Is phone mein WhatsApp nahi mila.", isUser = false)
             }
@@ -172,6 +216,7 @@ class MainActivity : AppCompatActivity() {
         if (lower.contains("time")) {
             val now = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
             addBubble("Abhi $now ho raha hai.", isUser = false)
+            speak("Abhi $now ho raha hai")
             return
         }
 
