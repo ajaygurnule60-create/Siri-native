@@ -1,7 +1,6 @@
 package com.ajay.siri
 
 import android.Manifest
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -9,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.Gravity
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +21,8 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var tvStatus: TextView
+    private lateinit var setupPanel: LinearLayout
+    private lateinit var etApiKey: EditText
     private lateinit var chatContainer: LinearLayout
     private lateinit var chatScroll: ScrollView
     private lateinit var etInput: EditText
@@ -29,8 +31,12 @@ class MainActivity : AppCompatActivity() {
 
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) startVoiceInput()
-            else Toast.makeText(this, "Mic permission chahiye", Toast.LENGTH_SHORT).show()
+            if (granted) {
+                Toast.makeText(this, "Mic allow ho gaya", Toast.LENGTH_SHORT).show()
+                startVoiceInput()
+            } else {
+                Toast.makeText(this, "Mic permission chahiye", Toast.LENGTH_SHORT).show()
+            }
         }
 
     private val voiceLauncher =
@@ -38,9 +44,8 @@ class MainActivity : AppCompatActivity() {
             val spoken = res.data
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 ?.firstOrNull()
-            if (!spoken.isNullOrBlank()) {
-                handleCommand(spoken)
-            }
+            tvStatus.text = "● Ready"
+            if (!spoken.isNullOrBlank()) handleCommand(spoken)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,28 +53,40 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         tvStatus = findViewById(R.id.tvStatus)
+        setupPanel = findViewById(R.id.setupPanel)
+        etApiKey = findViewById(R.id.etApiKey)
         chatContainer = findViewById(R.id.chatContainer)
         chatScroll = findViewById(R.id.chatScroll)
         etInput = findViewById(R.id.etInput)
 
-        val btnKey = findViewById<Button>(R.id.btnKey)
-        val btnMic = findViewById<Button>(R.id.btnMic)
-        val btnSend = findViewById<Button>(R.id.btnSend)
-        val chipWhatsapp = findViewById<Button>(R.id.chipWhatsapp)
-        val chipTime = findViewById<Button>(R.id.chipTime)
-        val chipClear = findViewById<Button>(R.id.chipClear)
+        val savedKey = prefs.getString("gemini_key", "") ?: ""
+        etApiKey.setText(savedKey)
+        setupPanel.visibility = if (savedKey.isBlank()) View.VISIBLE else View.GONE
 
-        addBubble("Hi Ajay! Main ready hoon. Bol ya type kar.", isUser = false)
+        findViewById<Button>(R.id.btnToggleSetup).setOnClickListener {
+            setupPanel.visibility =
+                if (setupPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
 
-        btnKey.setOnClickListener { showApiKeyDialog() }
+        findViewById<Button>(R.id.btnSaveKey).setOnClickListener {
+            val k = etApiKey.text.toString().trim()
+            prefs.edit().putString("gemini_key", k).apply()
+            setupPanel.visibility = View.GONE
+            Toast.makeText(this, "Gemini key save ho gayi", Toast.LENGTH_SHORT).show()
+        }
 
-        btnMic.setOnClickListener {
+        findViewById<Button>(R.id.btnMicPerm).setOnClickListener {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+
+        findViewById<Button>(R.id.btnMic).setOnClickListener {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED
             ) startVoiceInput()
             else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
 
+        val btnSend = findViewById<Button>(R.id.btnSend)
         btnSend.setOnClickListener {
             val text = etInput.text.toString().trim()
             if (text.isNotEmpty()) {
@@ -85,29 +102,14 @@ class MainActivity : AppCompatActivity() {
             } else false
         }
 
-        chipWhatsapp.setOnClickListener { handleCommand("open whatsapp") }
-        chipTime.setOnClickListener { handleCommand("time") }
-        chipClear.setOnClickListener {
+        findViewById<Button>(R.id.chipWhatsapp).setOnClickListener { handleCommand("open whatsapp") }
+        findViewById<Button>(R.id.chipTime).setOnClickListener { handleCommand("time") }
+        findViewById<Button>(R.id.chipClear).setOnClickListener {
             chatContainer.removeAllViews()
             addBubble("Chat clear ho gayi.", isUser = false)
         }
-    }
 
-    private fun showApiKeyDialog() {
-        val input = EditText(this).apply {
-            hint = "AIza..."
-            setText(prefs.getString("gemini_key", "") ?: "")
-            setPadding(40, 24, 40, 24)
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Gemini API Key")
-            .setView(input)
-            .setPositiveButton("Save") { _, _ ->
-                prefs.edit().putString("gemini_key", input.text.toString().trim()).apply()
-                Toast.makeText(this, "API key save ho gayi", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+        addBubble("Welcome Ajay! Main Siri hoon — bolo ya type karo.", isUser = false)
     }
 
     private fun startVoiceInput() {
@@ -136,24 +138,22 @@ class MainActivity : AppCompatActivity() {
             } else {
                 addBubble("Is phone mein WhatsApp nahi mila.", isUser = false)
             }
-            tvStatus.text = "● Ready"
             return
         }
 
         if (lower.contains("time")) {
             val now = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
             addBubble("Abhi $now ho raha hai.", isUser = false)
-            tvStatus.text = "● Ready"
             return
         }
 
         val key = prefs.getString("gemini_key", "") ?: ""
         if (key.isBlank()) {
-            addBubble("Pehle upar API Key button se Gemini key save karo.", isUser = false)
+            setupPanel.visibility = View.VISIBLE
+            addBubble("Pehle Setup mein Gemini API key save karo.", isUser = false)
         } else {
-            addBubble("Key saved hai — agle update mein live Gemini reply jodein.", isUser = false)
+            addBubble("Key saved hai — agle step mein live Gemini reply jodenge.", isUser = false)
         }
-        tvStatus.text = "● Ready"
     }
 
     private fun addBubble(text: String, isUser: Boolean) {
@@ -162,21 +162,18 @@ class MainActivity : AppCompatActivity() {
             gravity = if (isUser) Gravity.END else Gravity.START
             setPadding(0, 6, 0, 6)
         }
-
         val bg = GradientDrawable().apply {
             cornerRadius = 36f
-            setColor(if (isUser) Color.parseColor("#4F46E5") else Color.parseColor("#1E293B"))
+            setColor(if (isUser) Color.parseColor("#2563EB") else Color.parseColor("#1E293B"))
         }
-
         val bubble = TextView(this).apply {
             this.text = text
             setTextColor(Color.parseColor("#F8FAFC"))
             textSize = 15f
             background = bg
-            setPadding(36, 24, 36, 24)
+            setPadding(36, 22, 36, 22)
             maxWidth = (resources.displayMetrics.widthPixels * 0.78).toInt()
         }
-
         wrapper.addView(bubble)
         chatContainer.addView(wrapper)
         chatScroll.post { chatScroll.fullScroll(ScrollView.FOCUS_DOWN) }
