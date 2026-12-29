@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.Gravity
@@ -48,7 +49,7 @@ class MainActivity : AppCompatActivity() {
             val spoken = res.data
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 ?.firstOrNull()
-            tvStatus.text = "Ready"
+            tvStatus.text = "Main taiyaar hoon, bas bolo."
             if (!spoken.isNullOrBlank()) handleCommand(spoken)
         }
 
@@ -70,9 +71,15 @@ class MainActivity : AppCompatActivity() {
         etApiKey.setText(savedKey)
         updateMicBadge()
 
-        showScreen(if (savedKey.isBlank()) screenSplash else screenHome)
+        showScreen(screenSplash)
 
-        findViewById<Button>(R.id.btnStart).setOnClickListener { showScreen(screenSetup) }
+        findViewById<Button>(R.id.btnStart).setOnClickListener {
+            val k = prefs.getString("gemini_key", "") ?: ""
+            showScreen(if (k.isBlank()) screenSetup else screenHome)
+        }
+        findViewById<Button>(R.id.btnFreeKey).setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
+        }
         findViewById<Button>(R.id.btnOpenSetup).setOnClickListener { showScreen(screenSetup) }
         findViewById<Button>(R.id.btnGoHome).setOnClickListener { showScreen(screenHome) }
 
@@ -117,7 +124,7 @@ class MainActivity : AppCompatActivity() {
             addBubble("Chat clear ho gayi.", isUser = false)
         }
 
-        addBubble("Welcome Ajay! Main Siri hoon — bolo ya type karo.", isUser = false)
+        addBubble("Welcome to the future, boss. Main taiyaar hoon, bas bolo.", isUser = false)
     }
 
     private fun showScreen(target: View) {
@@ -142,7 +149,7 @@ class MainActivity : AppCompatActivity() {
         try {
             voiceLauncher.launch(intent)
         } catch (_: Exception) {
-            tvStatus.text = "Ready"
+            tvStatus.text = "Main taiyaar hoon, bas bolo."
             Toast.makeText(this, "Speech recognizer available nahi hai", Toast.LENGTH_SHORT).show()
         }
     }

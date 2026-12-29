@@ -4,160 +4,177 @@
     android:layout_height="match_parent"
     android:background="@drawable/space_bg">
 
-    <!-- Screen 1: Space Onboarding -->
+    <!-- Screen 1: Space Orb Onboarding -->
     <LinearLayout
         android:id="@+id/screenSplash"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="28dp">
+        android:padding="24dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Siri"
-            android:textColor="#E2E8F0"
+            android:textColor="#F8FAFC"
             android:textSize="32sp"
             android:textStyle="bold" />
 
-        <View
-            android:layout_width="180dp"
-            android:layout_height="180dp"
-            android:layout_marginTop="28dp"
-            android:background="@drawable/orb_glow" />
+        <com.ajay.siri.SpaceOrbView
+            android:layout_width="match_parent"
+            android:layout_height="300dp"
+            android:layout_marginTop="16dp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="12dp"
             android:text="Roshni ko chhuo"
             android:textColor="#7DD3FC"
-            android:textSize="24sp"
+            android:textSize="26sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Gemini + Voice Assistant"
+            android:textColor="#94A3B8"
+            android:textSize="14sp" />
 
         <Button
             android:id="@+id/btnStart"
             android:layout_width="match_parent"
             android:layout_height="54dp"
-            android:layout_marginTop="36dp"
+            android:layout_marginTop="30dp"
             android:background="@drawable/cta_pill"
             android:text="Aage badho"
             android:textColor="#FFFFFF"
             android:textSize="16sp" />
     </LinearLayout>
 
-    <!-- Screen 2: Key & Permissions -->
-    <LinearLayout
+    <!-- Screen 2: Numbered Key & Permissions -->
+    <ScrollView
         android:id="@+id/screenSetup"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:padding="20dp"
+        android:fillViewport="true"
         android:visibility="gone">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Gemini key aur mic set karo"
-            android:textColor="#F8FAFC"
-            android:textSize="24sp"
-            android:textStyle="bold" />
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/glass_card"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="20dp">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="1. Gemini API Key"
-                android:textColor="#7DD3FC"
-                android:textSize="15sp"
+                android:layout_marginTop="8dp"
+                android:text="Siri ka dimaag jodo: Gemini key aur mic"
+                android:textColor="#F8FAFC"
+                android:textSize="23sp"
                 android:textStyle="bold" />
 
-            <EditText
-                android:id="@+id/etApiKey"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="10dp"
-                android:background="#091022"
-                android:hint="AIza... yahan paste karo"
-                android:inputType="textPassword"
-                android:paddingHorizontal="14dp"
-                android:textColor="#F8FAFC"
-                android:textColorHint="#64748B" />
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/glass_card"
+                android:orientation="vertical"
+                android:padding="16dp">
 
-            <Button
-                android:id="@+id/btnSaveKey"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/cta_pill"
-                android:text="Save Key"
-                android:textColor="#FFFFFF" />
-        </LinearLayout>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="1. Free key lo (AI Studio)  2. Paste karo  3. Save"
+                    android:textColor="#BAE6FD"
+                    android:textSize="13sp" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/glass_card"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="16dp">
+                <Button
+                    android:id="@+id/btnFreeKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="#162544"
+                    android:text="Free key lo"
+                    android:textColor="#7DD3FC" />
+
+                <EditText
+                    android:id="@+id/etApiKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:background="#081022"
+                    android:hint="Apni key (AIza...) yahan daalo"
+                    android:inputType="textPassword"
+                    android:paddingHorizontal="14dp"
+                    android:textColor="#F8FAFC"
+                    android:textColorHint="#64748B" />
+
+                <Button
+                    android:id="@+id/btnSaveKey"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/cta_pill"
+                    android:text="Save karke aage badho"
+                    android:textColor="#FFFFFF" />
+            </LinearLayout>
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:layout_marginTop="14dp"
+                android:background="@drawable/glass_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="Microphone"
-                    android:textColor="#F8FAFC"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tvMicState"
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Microphone"
+                        android:textColor="#F8FAFC"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvMicState"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Baaki hai"
+                        android:textColor="#FBBF24"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnGrantMic"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Baaki hai"
-                    android:textColor="#FBBF24"
-                    android:textSize="13sp" />
+                    android:layout_height="40dp"
+                    android:backgroundTint="#1E293B"
+                    android:text="Allow"
+                    android:textColor="#FFFFFF" />
             </LinearLayout>
 
             <Button
-                android:id="@+id/btnGrantMic"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:backgroundTint="#1E293B"
-                android:text="Allow"
-                android:textColor="#FFFFFF" />
+                android:id="@+id/btnGoHome"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/cta_pill"
+                android:text="Siri kholo"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp" />
         </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <Button
-            android:id="@+id/btnGoHome"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:background="@drawable/cta_pill"
-            android:text="Siri kholo"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp" />
-    </LinearLayout>
+    </ScrollView>
 
     <!-- Screen 3: Siri Home -->
     <LinearLayout
@@ -174,10 +191,9 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <View
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:background="@drawable/orb_glow" />
+            <com.ajay.siri.SpaceOrbView
+                android:layout_width="46dp"
+                android:layout_height="46dp" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -198,7 +214,7 @@
                     android:id="@+id/tvStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Ready"
+                    android:text="Main taiyaar hoon, bas bolo."
                     android:textColor="#7DD3FC"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -229,7 +245,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:layout_marginEnd="8dp"
-                    android:backgroundTint="#16233E"
+                    android:backgroundTint="#152442"
                     android:text="WhatsApp"
                     android:textColor="#E2E8F0"
                     android:textSize="12sp" />
@@ -239,7 +255,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:layout_marginEnd="8dp"
-                    android:backgroundTint="#16233E"
+                    android:backgroundTint="#152442"
                     android:text="Time"
                     android:textColor="#E2E8F0"
                     android:textSize="12sp" />
@@ -248,7 +264,7 @@
                     android:id="@+id/chipClear"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
-                    android:backgroundTint="#16233E"
+                    android:backgroundTint="#152442"
                     android:text="Clear"
                     android:textColor="#FCA5A5"
                     android:textSize="12sp" />
@@ -295,7 +311,7 @@
                 android:layout_height="46dp"
                 android:layout_marginHorizontal="8dp"
                 android:layout_weight="1"
-                android:background="#091022"
+                android:background="#081022"
                 android:hint="Siri se poochho..."
                 android:imeOptions="actionSend"
                 android:inputType="text"
