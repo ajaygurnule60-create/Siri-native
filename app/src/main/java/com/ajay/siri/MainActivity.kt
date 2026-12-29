@@ -1,44 +1,45 @@
 package com.ajay.siri
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
-import android.widget.Button
-import android.widget.EditText
-import android.widget.ScrollView
-import android.widget.TextView
+import android.view.Gravity
+import android.view.inputmethod.EditorInfo
+import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
-import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var tvChat: TextView
-    private lateinit var scrollChat: ScrollView
-    private lateinit var etApiKey: EditText
-    private lateinit var etPrompt: EditText
-    private var tts: TextToSpeech? = null
+    private lateinit var tvStatus: TextView
+    private lateinit var chatContainer: LinearLayout
+    private lateinit var chatScroll: ScrollView
+    private lateinit var etInput: EditText
+
+    private val prefs by lazy { getSharedPreferences("siri_prefs", MODE_PRIVATE) }
+
+    private val micPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) startVoiceInput()
+            else Toast.makeText(this, "Mic permission chahiye", Toast.LENGTH_SHORT).show()
+        }
 
     private val voiceLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-            if (res.resultCode == RESULT_OK) {
-                val list = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                val spoken = list?.firstOrNull().orEmpty()
-                if (spoken.isNotBlank()) {
-                    etPrompt.setText(spoken)
-                    handleInput(spoken)
-                }
+            val spoken = res.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                handleCommand(spoken)
             }
         }
 
@@ -46,128 +47,138 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        tvChat = findViewById(R.id.tvChat)
-        scrollChat = findViewById(R.id.scrollChat)
-        etApiKey = findViewById(R.id.etApiKey)
-        etPrompt = findViewById(R.id.etPrompt)
+        tvStatus = findViewById(R.id.tvStatus)
+        chatContainer = findViewById(R.id.chatContainer)
+        chatScroll = findViewById(R.id.chatScroll)
+        etInput = findViewById(R.id.etInput)
 
-        val prefs = getSharedPreferences("siri_prefs", MODE_PRIVATE)
-        etApiKey.setText(prefs.getString("gemini_key", ""))
+        val btnKey = findViewById<Button>(R.id.btnKey)
+        val btnMic = findViewById<Button>(R.id.btnMic)
+        val btnSend = findViewById<Button>(R.id.btnSend)
+        val chipWhatsapp = findViewById<Button>(R.id.chipWhatsapp)
+        val chipTime = findViewById<Button>(R.id.chipTime)
+        val chipClear = findViewById<Button>(R.id.chipClear)
 
-        tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("hi", "IN")
-            }
+        addBubble("Hi Ajay! Main ready hoon. Bol ya type kar.", isUser = false)
+
+        btnKey.setOnClickListener { showApiKeyDialog() }
+
+        btnMic.setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED
+            ) startVoiceInput()
+            else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
-        }
-
-        findViewById<Button>(R.id.btnSaveKey).setOnClickListener {
-            val key = etApiKey.text.toString().trim()
-            prefs.edit().putString("gemini_key", key).apply()
-            appendChat("Siri", "API key save ho gayi dost!")
-        }
-
-        findViewById<Button>(R.id.btnSend).setOnClickListener {
-            val text = etPrompt.text.toString().trim()
+        btnSend.setOnClickListener {
+            val text = etInput.text.toString().trim()
             if (text.isNotEmpty()) {
-                etPrompt.setText("")
-                handleInput(text)
+                etInput.setText("")
+                handleCommand(text)
             }
         }
 
-        findViewById<Button>(R.id.btnMic).setOnClickListener {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "Siri sun rahi hai...")
-            }
-            voiceLauncher.launch(intent)
+        etInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) {
+                btnSend.performClick()
+                true
+            } else false
+        }
+
+        chipWhatsapp.setOnClickListener { handleCommand("open whatsapp") }
+        chipTime.setOnClickListener { handleCommand("time") }
+        chipClear.setOnClickListener {
+            chatContainer.removeAllViews()
+            addBubble("Chat clear ho gayi.", isUser = false)
         }
     }
 
-    private fun handleInput(text: String) {
-        appendChat("Tum", text)
-        val lower = text.lowercase(Locale.ROOT)
-
-        if (lower.startsWith("open ")) {
-            val target = lower.removePrefix("open ").trim()
-            if (openAppByName(target)) {
-                val reply = "$target khol diya!"
-                appendChat("Siri", reply)
-                speak(reply)
-                return
-            }
+    private fun showApiKeyDialog() {
+        val input = EditText(this).apply {
+            hint = "AIza..."
+            setText(prefs.getString("gemini_key", "") ?: "")
+            setPadding(40, 24, 40, 24)
         }
+        AlertDialog.Builder(this)
+            .setTitle("Gemini API Key")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                prefs.edit().putString("gemini_key", input.text.toString().trim()).apply()
+                Toast.makeText(this, "API key save ho gayi", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
 
-        val key = getSharedPreferences("siri_prefs", MODE_PRIVATE).getString("gemini_key", "").orEmpty()
-        if (key.isBlank()) {
-            val reply = "Pehle upar Gemini API key save kar lo, phir main full baat karungi."
-            appendChat("Siri", reply)
-            speak(reply)
+    private fun startVoiceInput() {
+        tvStatus.text = "● Listening..."
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+        }
+        try {
+            voiceLauncher.launch(intent)
+        } catch (_: Exception) {
+            tvStatus.text = "● Ready"
+            Toast.makeText(this, "Speech recognizer available nahi hai", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun handleCommand(raw: String) {
+        addBubble(raw, isUser = true)
+        val lower = raw.lowercase(Locale.getDefault())
+
+        if (lower.contains("whatsapp")) {
+            val launch = packageManager.getLaunchIntentForPackage("com.whatsapp")
+            if (launch != null) {
+                startActivity(launch)
+                addBubble("WhatsApp open kar raha hoon.", isUser = false)
+            } else {
+                addBubble("Is phone mein WhatsApp nahi mila.", isUser = false)
+            }
+            tvStatus.text = "● Ready"
             return
         }
 
-        thread {
-            try {
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$key")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    setRequestProperty("Content-Type", "application/json")
-                    doOutput = true
-                }
-                val body = JSONObject().apply {
-                    put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Tum Siri ho, Ajay ki friendly AI dost. Short, warm aur helpful Hinglish me jawab do."))))
-                    put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text)))))
-                }
-                OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
-                val raw = conn.inputStream.bufferedReader().readText()
-                val reply = JSONObject(raw)
-                    .optJSONArray("candidates")
-                    ?.optJSONObject(0)
-                    ?.optJSONObject("content")
-                    ?.optJSONArray("parts")
-                    ?.optJSONObject(0)
-                    ?.optString("text")
-                    ?: "Abhi jawab nahi mila."
-
-                runOnUiThread {
-                    appendChat("Siri", reply)
-                    speak(reply)
-                }
-            } catch (e: Exception) {
-                runOnUiThread { appendChat("Siri", "Error: ${e.message}") }
-            }
+        if (lower.contains("time")) {
+            val now = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+            addBubble("Abhi $now ho raha hai.", isUser = false)
+            tvStatus.text = "● Ready"
+            return
         }
+
+        val key = prefs.getString("gemini_key", "") ?: ""
+        if (key.isBlank()) {
+            addBubble("Pehle upar API Key button se Gemini key save karo.", isUser = false)
+        } else {
+            addBubble("Key saved hai — agle update mein live Gemini reply jodein.", isUser = false)
+        }
+        tvStatus.text = "● Ready"
     }
 
-    private fun openAppByName(query: String): Boolean {
-        val pm = packageManager
-        val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
-        val match = apps.firstOrNull { app ->
-            pm.getApplicationLabel(app).toString().lowercase(Locale.ROOT).contains(query)
-        } ?: return false
-        val launch = pm.getLaunchIntentForPackage(match.packageName) ?: return false
-        startActivity(launch)
-        return true
-    }
+    private fun addBubble(text: String, isUser: Boolean) {
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = if (isUser) Gravity.END else Gravity.START
+            setPadding(0, 6, 0, 6)
+        }
 
-    private fun appendChat(sender: String, msg: String) {
-        tvChat.append("$sender: $msg\n\n")
-        scrollChat.post { scrollChat.fullScroll(ScrollView.FOCUS_DOWN) }
-    }
+        val bg = GradientDrawable().apply {
+            cornerRadius = 36f
+            setColor(if (isUser) Color.parseColor("#4F46E5") else Color.parseColor("#1E293B"))
+        }
 
-    private fun speak(msg: String) {
-        tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "siri_utt")
-    }
+        val bubble = TextView(this).apply {
+            this.text = text
+            setTextColor(Color.parseColor("#F8FAFC"))
+            textSize = 15f
+            background = bg
+            setPadding(36, 24, 36, 24)
+            maxWidth = (resources.displayMetrics.widthPixels * 0.78).toInt()
+        }
 
-    override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
-        super.onDestroy()
+        wrapper.addView(bubble)
+        chatContainer.addView(wrapper)
+        chatScroll.post { chatScroll.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 }
