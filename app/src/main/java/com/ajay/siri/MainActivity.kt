@@ -20,8 +20,11 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var screenSplash: View
+    private lateinit var screenSetup: View
+    private lateinit var screenHome: View
+    private lateinit var tvMicState: TextView
     private lateinit var tvStatus: TextView
-    private lateinit var setupPanel: LinearLayout
     private lateinit var etApiKey: EditText
     private lateinit var chatContainer: LinearLayout
     private lateinit var chatScroll: ScrollView
@@ -31,12 +34,13 @@ class MainActivity : AppCompatActivity() {
 
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                Toast.makeText(this, "Mic allow ho gaya", Toast.LENGTH_SHORT).show()
-                startVoiceInput()
-            } else {
-                Toast.makeText(this, "Mic permission chahiye", Toast.LENGTH_SHORT).show()
-            }
+            updateMicBadge()
+            Toast.makeText(
+                this,
+                if (granted) "Mic allow ho gaya" else "Mic permission chahiye",
+                Toast.LENGTH_SHORT
+            ).show()
+            if (granted && screenHome.visibility == View.VISIBLE) startVoiceInput()
         }
 
     private val voiceLauncher =
@@ -44,7 +48,7 @@ class MainActivity : AppCompatActivity() {
             val spoken = res.data
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 ?.firstOrNull()
-            tvStatus.text = "● Ready"
+            tvStatus.text = "Ready"
             if (!spoken.isNullOrBlank()) handleCommand(spoken)
         }
 
@@ -52,8 +56,11 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        screenSplash = findViewById(R.id.screenSplash)
+        screenSetup = findViewById(R.id.screenSetup)
+        screenHome = findViewById(R.id.screenHome)
+        tvMicState = findViewById(R.id.tvMicState)
         tvStatus = findViewById(R.id.tvStatus)
-        setupPanel = findViewById(R.id.setupPanel)
         etApiKey = findViewById(R.id.etApiKey)
         chatContainer = findViewById(R.id.chatContainer)
         chatScroll = findViewById(R.id.chatScroll)
@@ -61,21 +68,22 @@ class MainActivity : AppCompatActivity() {
 
         val savedKey = prefs.getString("gemini_key", "") ?: ""
         etApiKey.setText(savedKey)
-        setupPanel.visibility = if (savedKey.isBlank()) View.VISIBLE else View.GONE
+        updateMicBadge()
 
-        findViewById<Button>(R.id.btnToggleSetup).setOnClickListener {
-            setupPanel.visibility =
-                if (setupPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
+        showScreen(if (savedKey.isBlank()) screenSplash else screenHome)
+
+        findViewById<Button>(R.id.btnStart).setOnClickListener { showScreen(screenSetup) }
+        findViewById<Button>(R.id.btnOpenSetup).setOnClickListener { showScreen(screenSetup) }
+        findViewById<Button>(R.id.btnGoHome).setOnClickListener { showScreen(screenHome) }
 
         findViewById<Button>(R.id.btnSaveKey).setOnClickListener {
             val k = etApiKey.text.toString().trim()
             prefs.edit().putString("gemini_key", k).apply()
-            setupPanel.visibility = View.GONE
             Toast.makeText(this, "Gemini key save ho gayi", Toast.LENGTH_SHORT).show()
+            showScreen(screenHome)
         }
 
-        findViewById<Button>(R.id.btnMicPerm).setOnClickListener {
+        findViewById<Button>(R.id.btnGrantMic).setOnClickListener {
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
 
@@ -112,8 +120,21 @@ class MainActivity : AppCompatActivity() {
         addBubble("Welcome Ajay! Main Siri hoon — bolo ya type karo.", isUser = false)
     }
 
+    private fun showScreen(target: View) {
+        screenSplash.visibility = if (target == screenSplash) View.VISIBLE else View.GONE
+        screenSetup.visibility = if (target == screenSetup) View.VISIBLE else View.GONE
+        screenHome.visibility = if (target == screenHome) View.VISIBLE else View.GONE
+    }
+
+    private fun updateMicBadge() {
+        val ok = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        tvMicState.text = if (ok) "Ready" else "Baaki hai"
+        tvMicState.setTextColor(Color.parseColor(if (ok) "#34D399" else "#FBBF24"))
+    }
+
     private fun startVoiceInput() {
-        tvStatus.text = "● Listening..."
+        tvStatus.text = "Listening..."
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
@@ -121,7 +142,7 @@ class MainActivity : AppCompatActivity() {
         try {
             voiceLauncher.launch(intent)
         } catch (_: Exception) {
-            tvStatus.text = "● Ready"
+            tvStatus.text = "Ready"
             Toast.makeText(this, "Speech recognizer available nahi hai", Toast.LENGTH_SHORT).show()
         }
     }
@@ -149,7 +170,6 @@ class MainActivity : AppCompatActivity() {
 
         val key = prefs.getString("gemini_key", "") ?: ""
         if (key.isBlank()) {
-            setupPanel.visibility = View.VISIBLE
             addBubble("Pehle Setup mein Gemini API key save karo.", isUser = false)
         } else {
             addBubble("Key saved hai — agle step mein live Gemini reply jodenge.", isUser = false)
@@ -160,18 +180,18 @@ class MainActivity : AppCompatActivity() {
         val wrapper = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = if (isUser) Gravity.END else Gravity.START
-            setPadding(0, 6, 0, 6)
+            setPadding(0, 8, 0, 8)
         }
         val bg = GradientDrawable().apply {
-            cornerRadius = 36f
-            setColor(if (isUser) Color.parseColor("#2563EB") else Color.parseColor("#1E293B"))
+            cornerRadius = 38f
+            setColor(if (isUser) Color.parseColor("#2563EB") else Color.parseColor("#132242"))
         }
         val bubble = TextView(this).apply {
             this.text = text
             setTextColor(Color.parseColor("#F8FAFC"))
             textSize = 15f
             background = bg
-            setPadding(36, 22, 36, 22)
+            setPadding(36, 24, 36, 24)
             maxWidth = (resources.displayMetrics.widthPixels * 0.78).toInt()
         }
         wrapper.addView(bubble)
